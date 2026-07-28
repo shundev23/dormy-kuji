@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ドーミーインくじ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0d1d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ドーミーインくじ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<style>
+:root {
+  --ai: #14293f;
+  --ai-deep: #0d1d2e;
+  --tile: #23486b;
+  --yu: #f2efe4;
+  --hinoki: #d7ab73;
+  --shu: #b8402c;
+  --mist: rgba(242,239,228,0.6);
+  --line: rgba(242,239,228,0.14);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: linear-gradient(180deg, var(--ai-deep), var(--ai) 55%, #102437) fixed;
+  color: var(--yu);
+  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  padding: calc(env(safe-area-inset-top) + 22px) 16px calc(env(safe-area-inset-bottom) + 36px);
+  max-width: 640px; margin: 0 auto;
+  -webkit-text-size-adjust: 100%;
+}
+button, a { font-family: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--hinoki); outline-offset: 2px;
+}
+.hd { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.seal {
+  width: 52px; height: 52px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  border: 2px solid var(--shu); border-radius: 6px;
+  background: rgba(184,64,44,0.08); color: var(--shu);
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 30px; line-height: 1;
+}
+h1 { margin: 0; font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+     font-size: 24px; font-weight: 600; letter-spacing: 0.12em; }
+.sub { margin: 4px 0 0; font-size: 12px; color: var(--mist); }
+
+.stage {
+  position: relative; overflow: hidden; text-align: center;
+  border: 1px solid rgba(215,171,115,0.35); border-radius: 4px;
+  background: rgba(35,72,107,0.28);
+  padding: 0 16px 18px;
+}
+.noren { display: flex; gap: 4px; height: 26px; margin: 0 -16px 16px; }
+.noren i {
+  flex: 1; display: block;
+  background: repeating-linear-gradient(90deg, var(--tile) 0 8px, #2c5679 8px 16px);
+  border-bottom: 3px solid var(--hinoki);
+  transform-origin: top center; transition: transform 420ms cubic-bezier(.4,0,.2,1);
+}
+.stage.rolling .noren i { animation: sway 700ms ease-in-out infinite alternate; }
+.stage.open .noren i:nth-child(odd) { transform: translateY(-4px) scaleY(.7); }
+@keyframes sway { from { transform: skewX(-3deg); } to { transform: skewX(3deg); } }
+
+.window { min-height: 120px; display: grid; place-items: center; padding: 8px 0 4px; }
+.idle, .roll { margin: 0; }
+.idle { font-size: 13px; color: var(--mist); }
+.roll { font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+        font-size: 18px; color: var(--hinoki); opacity: .75; }
+.hit { animation: rise 380ms cubic-bezier(.2,.8,.2,1); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.hit-meta { margin: 0 0 6px; font-size: 11px; letter-spacing: .3em; color: var(--hinoki); }
+.hit-name { margin: 0; font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+            font-size: 26px; font-weight: 600; line-height: 1.35; }
+.hit-access { margin: 10px 0 0; font-size: 12px; color: var(--mist); }
+
+.draw {
+  width: 100%; margin-top: 6px; padding: 16px;
+  border: 0; border-radius: 3px; background: var(--shu); color: #fff;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 17px; letter-spacing: .22em; cursor: pointer;
+}
+.draw:disabled { opacity: .45; }
+.count { margin: 10px 0 0; font-size: 12px; color: var(--mist); font-variant-numeric: tabular-nums; }
+.count b { color: var(--yu); font-size: 14px; }
+.notice { margin: 8px 0 0; font-size: 12px; color: #f0b7ab; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.act {
+  flex: 1 1 46%; padding: 12px 10px; border: 1px solid rgba(215,171,115,.5); border-radius: 3px;
+  background: transparent; color: var(--yu); font-size: 13px; text-align: center;
+  text-decoration: none; cursor: pointer;
+}
+.panel { margin-top: 14px; border: 1px solid var(--line); border-radius: 4px; }
+.panel-head {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 15px; border: 0; background: transparent; color: var(--yu);
+  font-size: 13px; letter-spacing: .12em; cursor: pointer; text-align: left;
+}
+.panel-body { padding: 0 15px 16px; }
+.panel-body[hidden] { display: none; }
+.mark { color: var(--hinoki); font-size: 15px; }
+.mini { border: 0; background: transparent; color: var(--mist); font-size: 12px;
+        text-decoration: underline; cursor: pointer; }
+.lbl { margin: 6px 0 8px; font-size: 12px; letter-spacing: .1em; color: var(--hinoki); }
+.lbl span { color: var(--mist); letter-spacing: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.chip { padding: 9px 13px; border: 1px solid rgba(242,239,228,.22); border-radius: 999px;
+        background: transparent; color: var(--yu); font-size: 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--hinoki); border-color: var(--hinoki);
+        color: #1a2b3d; font-weight: 600; }
+.switch { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--shu); }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+.stayed li, .hist li {
+  display: flex; align-items: baseline; gap: 12px; justify-content: space-between;
+  padding: 8px 0; border-top: 1px solid rgba(242,239,228,.1); font-size: 13px;
+}
+.hist li { justify-content: flex-start; }
+.stayed { margin-top: 12px; }
+.stayed button { border: 0; background: transparent; color: var(--mist); font-size: 12px;
+        text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.hist-date { color: var(--hinoki); font-size: 11px; min-width: 36px;
+        font-variant-numeric: tabular-nums; }
+.empty { margin: 0; font-size: 12px; color: var(--mist); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ghost { padding: 10px 13px; border: 1px solid rgba(242,239,228,.25); border-radius: 3px;
+        background: transparent; color: var(--yu); font-size: 12px; cursor: pointer; }
+.ft { margin-top: 18px; font-size: 11px; color: rgba(242,239,228,.4); text-align: center; line-height: 1.7; }
+@media (min-width: 560px) { .hit-name { font-size: 30px; } .act { flex: 0 1 auto; padding: 12px 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .stage.rolling .noren i, .hit { animation: none; }
+}
+</style>
+</head>
+<body>
+<header class="hd">
+  <span class="seal" aria-hidden="true">湯</span>
+  <div>
+    <h1>ドーミーインくじ</h1>
+    <p class="sub">全<span id="total">0</span>軒（国内）から、行き先を一発で決める</p>
+  </div>
+</header>
+
+<section class="stage" id="stage">
+  <div class="noren" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="window" id="window" role="status" aria-live="polite">
+    <p class="idle">暖簾をくぐる先は、まだ決まっていない</p>
+  </div>
+  <button class="draw" id="draw">くじを引く</button>
+  <p class="count">対象 <b id="count">0</b> 軒<span id="countNote"></span></p>
+  <p class="notice" id="notice" hidden></p>
+  <div class="acts" id="acts" hidden>
+    <a class="act" id="official" target="_blank" rel="noreferrer noopener">公式ページを開く</a>
+    <button class="act" id="markStayed"></button>
+  </div>
+</section>
+
+<section class="panel">
+  <button class="panel-head" id="filterHead" aria-expanded="false" aria-controls="filterBody">
+    <span>絞り込み</span><span class="mark" id="filterMark">＋</span>
+  </button>
+  <div class="panel-body" id="filterBody" hidden>
+    <p class="lbl">エリア<span>（未選択なら全部）</span></p>
+    <div class="chips" id="areaChips"></div>
+    <p class="lbl">ブランド<span>（未選択なら全部）</span></p>
+    <div class="chips" id="brandChips"></div>
+    <label class="switch">
+      <input type="checkbox" id="excludeStayed">
+      <span>泊まったことがある宿は除外する（<span id="stayedCount">0</span>軒）</span>
+    </label>
+    <ul class="stayed" id="stayedList"></ul>
+    <div class="row">
+      <button class="ghost" id="resetFilters">絞り込みを解除</button>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head" style="cursor:default">
+    <span>引いた記録</span>
+    <button class="mini" id="clearHistory" hidden>すべて消す</button>
+  </div>
+  <div class="panel-body">
+    <ol class="hist" id="histList"></ol>
+    <p class="empty" id="histEmpty">まだ記録はない。上のボタンで一度引いてみる。</p>
+    <div class="row">
+      <button class="ghost" id="exportBtn">記録を書き出す</button>
+      <button class="ghost" id="importBtn">記録を読み込む</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</section>
+
+<footer class="ft">
+  記録はこの端末のブラウザ内にだけ保存される（サーバーには送らない）。<br>
+  データは公式サイトのホテル一覧（2026年7月時点・国内）に基づく。
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+ * ドーミーインくじ（スタンドアロン版）
+ * データ / 永続化 / 抽選 / 描画 を分けている。
+ * 店舗が増減したら HOTELS だけ直せばよい。
+ * ============================================================ */
+
+var STORAGE_KEY = "dormy-kuji:state:v1";
+var SCHEMA_VERSION = 1;
+var HISTORY_LIMIT = 30;
+var HOTEL_URL_BASE = "https://dormy-hotels.com/dormyinn/hotels/";
+var ROLL_INTERVAL_MS = 70;
+var ROLL_DURATION_MS = 1400;
+
+var AREAS = ["北海道","東北","東京","関東・甲信越","東海・北陸","関西","大阪","中国・四国","九州"];
+var BRANDS = [
+  { id: "DORMY",   label: "ドーミーイン" },
+  { id: "PREMIUM", label: "PREMIUM" },
+  { id: "EXPRESS", label: "EXPRESS" },
+  { id: "NONO",    label: "御宿 野乃" },
+  { id: "OTHER",   label: "その他" }
+];
+
+var HOTELS = [
+  // ---- 北海道 ----
+  { id: "chitose", name: "ドーミーイン千歳", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR千歳線「千歳駅」西口から徒歩約7分" },
+  { id: "premium_sapporo", name: "ドーミーインPREMIUM札幌", area: "北海道", pref: "北海道", brand: "PREMIUM", access: "地下鉄「大通駅」から徒歩3分" },
+  { id: "sapporo_ax", name: "ドーミーイン札幌ANNEX", area: "北海道", pref: "北海道", brand: "DORMY", access: "地下鉄「大通駅」から徒歩3分" },
+  { id: "otaru", name: "ドーミーインPREMIUM小樽", area: "北海道", pref: "北海道", brand: "PREMIUM", access: "JR「小樽駅」から徒歩約1分" },
+  { id: "tomakomai", name: "ドーミーイン苫小牧", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「苫小牧駅」南口から徒歩約7分" },
+  { id: "asahikawa", name: "ドーミーイン旭川", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「旭川駅」から徒歩約15分" },
+  { id: "wakkanai", name: "ドーミーイン稚内", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「稚内駅」から徒歩約2分" },
+  { id: "abashiri", name: "ドーミーイン網走", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「網走駅」から徒歩約10分" },
+  { id: "kitami", name: "ドーミーイン北見", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「北見駅」から徒歩5分" },
+  { id: "furano", name: "ラビスタ富良野ヒルズ", area: "北海道", pref: "北海道", brand: "OTHER", access: "JR「富良野駅」から徒歩約3分" },
+  { id: "obihiro", name: "ドーミーイン帯広", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「帯広駅」から徒歩3分" },
+  { id: "kushiro", name: "ドーミーインPREMIUM釧路", area: "北海道", pref: "北海道", brand: "PREMIUM", access: "JR「釧路駅」から徒歩約9分" },
+  { id: "higashimuroran", name: "ドーミーイン東室蘭", area: "北海道", pref: "北海道", brand: "DORMY", access: "JR「東室蘭駅」西口から徒歩約5分" },
+
+  // ---- 東北 ----
+  { id: "ex_sendai", name: "ドーミーインEXPRESS仙台広瀬通", area: "東北", pref: "宮城", brand: "EXPRESS", access: "地下鉄「広瀬通駅」から徒歩1分" },
+  { id: "sendai_ax", name: "ドーミーイン仙台ANNEX", area: "東北", pref: "宮城", brand: "DORMY", access: "地下鉄「広瀬通駅」から徒歩2分" },
+  { id: "sendaiekimae", name: "ドーミーイン仙台駅前", area: "東北", pref: "宮城", brand: "DORMY", access: "地下鉄「広瀬通駅」東1出口から徒歩6分" },
+  { id: "sendai_ex", name: "ドーミーインEXPRESS仙台シーサイド", area: "東北", pref: "宮城", brand: "EXPRESS", access: "JR「中野栄駅」から徒歩20分" },
+  { id: "nono_sendai", name: "御宿 野乃仙台", area: "東北", pref: "宮城", brand: "NONO", access: "地下鉄「広瀬通駅」東2番出口すぐ" },
+  { id: "hirosaki", name: "ドーミーイン弘前", area: "東北", pref: "青森", brand: "DORMY", access: "弘南鉄道「中央弘前駅」から徒歩約6分" },
+  { id: "aomori", name: "ドーミーイン青森", area: "東北", pref: "青森", brand: "DORMY", access: "JR「青森駅」から徒歩約10分" },
+  { id: "honhachinohe", name: "ドーミーイン本八戸", area: "東北", pref: "青森", brand: "DORMY", access: "JR「本八戸駅」から徒歩約11分" },
+  { id: "morioka", name: "ドーミーイン盛岡", area: "東北", pref: "岩手", brand: "DORMY", access: "JR「盛岡駅」南口から徒歩約12分" },
+  { id: "akita", name: "ドーミーイン秋田", area: "東北", pref: "秋田", brand: "DORMY", access: "JR「秋田駅」西口から徒歩約8分" },
+  { id: "koriyama", name: "ドーミーインEXPRESS郡山", area: "東北", pref: "福島", brand: "EXPRESS", access: "JR「郡山駅」西口から徒歩約5分" },
+
+  // ---- 東京 ----
+  { id: "tokyohatchobori", name: "ドーミーイン東京八丁堀", area: "東京", pref: "東京", brand: "DORMY", access: "「八丁堀駅」B4出口から徒歩2分" },
+  { id: "meguro", name: "ドーミーインEXPRESS目黒青葉台", area: "東京", pref: "東京", brand: "EXPRESS", access: "「池尻大橋駅」から徒歩8分" },
+  { id: "shibuya", name: "ドーミーインPREMIUM渋谷神宮前", area: "東京", pref: "東京", brand: "PREMIUM", access: "「明治神宮前駅」7番出口から徒歩約6分" },
+  { id: "ginza", name: "ドーミーインPREMIUM銀座", area: "東京", pref: "東京", brand: "PREMIUM", access: "「東銀座駅」4番出口から徒歩約4分" },
+  { id: "ueno", name: "ドーミーイン上野・御徒町", area: "東京", pref: "東京", brand: "DORMY", access: "「上野広小路駅」A8出口から徒歩1分" },
+  { id: "akihabara", name: "ドーミーイン秋葉原", area: "東京", pref: "東京", brand: "DORMY", access: "「末広町駅」から徒歩約1分" },
+  { id: "korakuen", name: "ドーミーイン後楽園", area: "東京", pref: "東京", brand: "DORMY", access: "「春日駅」A7・A4出口から徒歩1分" },
+  { id: "asakusa", name: "ドーミーインEXPRESS浅草", area: "東京", pref: "東京", brand: "EXPRESS", access: "「浅草駅」5番出口から徒歩2分" },
+  { id: "nono_asakusa", name: "御宿 野乃浅草", area: "東京", pref: "東京", brand: "NONO", access: "「浅草駅」A1出口から徒歩約4分" },
+  { id: "nono_asakusabettei", name: "御宿 野乃浅草別邸", area: "東京", pref: "東京", brand: "NONO", access: "「浅草駅」A1出口から徒歩約4分" },
+  { id: "kanda", name: "ドーミーインPREMIUM神田", area: "東京", pref: "東京", brand: "PREMIUM", access: "JR「神田駅」6番出口から徒歩約1分" },
+  { id: "tokyokodenmacho", name: "ドーミーインPREMIUM東京小伝馬町", area: "東京", pref: "東京", brand: "PREMIUM", access: "「小伝馬町駅」3番出口から徒歩約20秒" },
+  { id: "ikebukuro", name: "ドーミーイン池袋", area: "東京", pref: "東京", brand: "DORMY", access: "JR「池袋駅」35番出口から徒歩約9分" },
+
+  // ---- 関東・甲信越 ----
+  { id: "mito", name: "ドーミーイン水戸", area: "関東・甲信越", pref: "茨城", brand: "DORMY", access: "JR「水戸駅」北口から徒歩約12分" },
+  { id: "takasaki", name: "ドーミーイン高崎", area: "関東・甲信越", pref: "群馬", brand: "DORMY", access: "JR「高崎駅」西口から徒歩7分" },
+  { id: "maebashi", name: "ドーミーイン前橋", area: "関東・甲信越", pref: "群馬", brand: "DORMY", access: "JR「前橋駅」から徒歩約2分" },
+  { id: "soga", name: "ドーミーイン千葉City Soga", area: "関東・甲信越", pref: "千葉", brand: "DORMY", access: "JR「蘇我駅」東口から徒歩1分" },
+  { id: "kawasaki", name: "ドーミーイン川崎", area: "関東・甲信越", pref: "神奈川", brand: "DORMY", access: "JR「川崎駅」中央東口から徒歩約7分" },
+  { id: "gc_yokohama", name: "global cabin横浜中華街", area: "関東・甲信越", pref: "神奈川", brand: "OTHER", access: "「元町・中華街駅」3番出口から徒歩5分" },
+  { id: "niigata", name: "ドーミーイン新潟", area: "関東・甲信越", pref: "新潟", brand: "DORMY", access: "JR「新潟駅」から徒歩約8分" },
+  { id: "nagano", name: "ドーミーイン長野", area: "関東・甲信越", pref: "長野", brand: "DORMY", access: "JR「長野駅」善光寺口から徒歩1分" },
+  { id: "matsumoto", name: "ドーミーイン松本", area: "関東・甲信越", pref: "長野", brand: "DORMY", access: "JR「松本駅」お城口から徒歩約5分" },
+  { id: "nono_matsumoto", name: "御宿 野乃松本", area: "関東・甲信越", pref: "長野", brand: "NONO", access: "JR「松本駅」お城口から徒歩約5分" },
+  { id: "kofu", name: "ドーミーイン甲府", area: "関東・甲信越", pref: "山梨", brand: "DORMY", access: "JR「甲府駅」南口から徒歩約13分" },
+  { id: "kofumarunouchi", name: "ドーミーイン甲府丸の内", area: "関東・甲信越", pref: "山梨", brand: "DORMY", access: "JR「甲府駅」南口から徒歩約8分" },
+
+  // ---- 東海・北陸 ----
+  { id: "nagoyasakae", name: "ドーミーインPREMIUM名古屋栄", area: "東海・北陸", pref: "愛知", brand: "PREMIUM", access: "地下鉄「伏見駅」2番出口から徒歩約3分" },
+  { id: "mikawaanjo", name: "ドーミーインEXPRESS三河安城", area: "東海・北陸", pref: "愛知", brand: "EXPRESS", access: "JR「三河安城駅」南出口から徒歩1分" },
+  { id: "toyohashi", name: "ドーミーインEXPRESS豊橋", area: "東海・北陸", pref: "愛知", brand: "EXPRESS", access: "豊橋鉄道「札木駅」からすぐ" },
+  { id: "mishima", name: "ドーミーイン三島", area: "東海・北陸", pref: "静岡", brand: "DORMY", access: "JR「三島駅」南口から徒歩約5分" },
+  { id: "kakegawa", name: "ドーミーインEXPRESS掛川", area: "東海・北陸", pref: "静岡", brand: "EXPRESS", access: "JR「掛川駅」北口から徒歩9分" },
+  { id: "gotemba", name: "ドーミーインEXPRESS富士山御殿場", area: "東海・北陸", pref: "静岡", brand: "EXPRESS", access: "JR「御殿場駅」乙女口から徒歩約30分" },
+  { id: "gifu", name: "ドーミーイン岐阜駅前", area: "東海・北陸", pref: "岐阜", brand: "DORMY", access: "JR「岐阜駅」中央北口から徒歩約8分" },
+  { id: "yokkaichi", name: "ドーミーイン四日市", area: "東海・北陸", pref: "三重", brand: "DORMY", access: "「近鉄四日市駅」から徒歩6分" },
+  { id: "tsu", name: "ドーミーイン津", area: "東海・北陸", pref: "三重", brand: "DORMY", access: "JR・近鉄「津駅」東口から徒歩1分" },
+  { id: "nono_toyama", name: "御宿 野乃富山", area: "東海・北陸", pref: "富山", brand: "NONO", access: "路面電車「大手モール」から徒歩約1分" },
+  { id: "toyama", name: "ドーミーイン富山", area: "東海・北陸", pref: "富山", brand: "DORMY", access: "路面電車「大手モール」から徒歩約1分" },
+  { id: "nono_kanazawa", name: "御宿 野乃金沢", area: "東海・北陸", pref: "石川", brand: "NONO", access: "JR「金沢駅」東口から徒歩約16分" },
+  { id: "kanazawa", name: "ドーミーイン金沢", area: "東海・北陸", pref: "石川", brand: "DORMY", access: "JR「金沢駅」東口から徒歩2分" },
+  { id: "komatsu", name: "ドーミーイン小松", area: "東海・北陸", pref: "石川", brand: "DORMY", access: "JR「小松駅」から徒歩約4分" },
+  { id: "nono_fukui", name: "御宿 野乃福井", area: "東海・北陸", pref: "福井", brand: "NONO", access: "「福井城址大名町駅」から徒歩1分" },
+  { id: "fukui", name: "ドーミーインPREMIUM福井", area: "東海・北陸", pref: "福井", brand: "PREMIUM", access: "JR「福井駅」から徒歩約7分" },
+  { id: "tsuruga", name: "ドーミーイン敦賀", area: "東海・北陸", pref: "福井", brand: "DORMY", access: "JR「敦賀駅」から徒歩約8分" },
+
+  // ---- 関西 ----
+  { id: "kyoto", name: "ドーミーインPREMIUM京都駅前", area: "関西", pref: "京都", brand: "PREMIUM", access: "JR「京都駅」中央出口から徒歩約3分" },
+  { id: "nono_kyoto", name: "御宿 野乃京都七条", area: "関西", pref: "京都", brand: "NONO", access: "地下鉄「京都駅」A5出口から徒歩約4分" },
+  { id: "nono_nara", name: "御宿 野乃奈良", area: "関西", pref: "奈良", brand: "NONO", access: "JR「奈良駅」東口から徒歩約1分" },
+  { id: "himeji", name: "ドーミーイン姫路", area: "関西", pref: "兵庫", brand: "DORMY", access: "JR「姫路駅」南口から徒歩3分" },
+  { id: "kobemotomachi", name: "ドーミーイン神戸元町", area: "関西", pref: "兵庫", brand: "DORMY", access: "JR・地下鉄「元町駅」から徒歩約4分" },
+  { id: "wakayama", name: "ドーミーインPREMIUM和歌山", area: "関西", pref: "和歌山", brand: "PREMIUM", access: "JR「和歌山駅」中央口から徒歩5分" },
+
+  // ---- 大阪 ----
+  { id: "premium_nanba", name: "ドーミーインPREMIUMなんば", area: "大阪", pref: "大阪", brand: "PREMIUM", access: "地下鉄「日本橋駅」6番出口から徒歩5分" },
+  { id: "nanba_ax", name: "ドーミーインPREMIUMなんばANNEX", area: "大阪", pref: "大阪", brand: "PREMIUM", access: "地下鉄「日本橋駅」2番出口から徒歩5分" },
+  { id: "nono_nanba", name: "御宿 野乃なんば", area: "大阪", pref: "大阪", brand: "NONO", access: "地下鉄「日本橋駅」6番出口から徒歩約1分" },
+  { id: "osakatanimachi", name: "ドーミーイン大阪谷町", area: "大阪", pref: "大阪", brand: "DORMY", access: "地下鉄「谷町四丁目駅」4番出口から徒歩4分" },
+  { id: "osakakitahama", name: "ドーミーインPREMIUM大阪北浜", area: "大阪", pref: "大阪", brand: "PREMIUM", access: "地下鉄「北浜駅」4番出口から徒歩約1分" },
+  { id: "nono_yodoyabashi", name: "御宿 野乃大阪淀屋橋", area: "大阪", pref: "大阪", brand: "NONO", access: "地下鉄「北浜駅」2番出口から徒歩約3分" },
+
+  // ---- 中国・四国 ----
+  { id: "kurashiki", name: "ドーミーイン倉敷", area: "中国・四国", pref: "岡山", brand: "DORMY", access: "JR「倉敷駅」南口から徒歩7分" },
+  { id: "okayama", name: "ドーミーイン岡山", area: "中国・四国", pref: "岡山", brand: "DORMY", access: "「西川緑道公園駅」から徒歩約3分" },
+  { id: "hiroshima", name: "ドーミーイン広島", area: "中国・四国", pref: "広島", brand: "DORMY", access: "広島電鉄「中電前駅」から徒歩2分" },
+  { id: "hiroshima_ax", name: "ドーミーイン広島ANNEX", area: "中国・四国", pref: "広島", brand: "DORMY", access: "広島電鉄「田中町」から徒歩1分" },
+  { id: "izumo", name: "ドーミーイン出雲", area: "中国・四国", pref: "島根", brand: "DORMY", access: "JR「出雲市駅」南口から徒歩約1分" },
+  { id: "unnan", name: "ドーミーインEXPRESS出雲の國 雲南", area: "中国・四国", pref: "島根", brand: "EXPRESS", access: "JR「木次駅」から徒歩約23分" },
+  { id: "matsue", name: "ドーミーインEXPRESS松江", area: "中国・四国", pref: "島根", brand: "EXPRESS", access: "JR「松江駅」北口から徒歩約3分" },
+  { id: "nono_matsue", name: "御宿 野乃松江", area: "中国・四国", pref: "島根", brand: "NONO", access: "JR「松江駅」から徒歩約12分" },
+  { id: "nono_sakaiminato", name: "御宿 野乃境港", area: "中国・四国", pref: "鳥取", brand: "NONO", access: "JR「境港駅」から徒歩1分" },
+  { id: "shimonoseki", name: "ドーミーインPREMIUM下関", area: "中国・四国", pref: "山口", brand: "PREMIUM", access: "JR「下関駅」から徒歩約8分" },
+  { id: "takamatsu", name: "ドーミーイン高松", area: "中国・四国", pref: "香川", brand: "DORMY", access: "琴平線「瓦町駅」から徒歩約5分" },
+  { id: "takamatsuchuo", name: "ドーミーイン高松中央公園前", area: "中国・四国", pref: "香川", brand: "DORMY", access: "琴平線「瓦町駅」から徒歩約5分" },
+  { id: "matsuyama", name: "ドーミーイン松山", area: "中国・四国", pref: "愛媛", brand: "DORMY", access: "伊予鉄「大街道駅」から徒歩約3分" },
+  { id: "kochi", name: "ドーミーイン高知", area: "中国・四国", pref: "高知", brand: "DORMY", access: "とさでん「堀詰」から徒歩3分" },
+
+  // ---- 九州 ----
+  { id: "hakata", name: "ドーミーイン博多祇園", area: "九州", pref: "福岡", brand: "DORMY", access: "JR「博多駅」から徒歩10分" },
+  { id: "hakatacanal", name: "ドーミーインPREMIUM博多・キャナルシティ前", area: "九州", pref: "福岡", brand: "PREMIUM", access: "地下鉄「櫛田神社前駅」7番出口から徒歩1分" },
+  { id: "oita", name: "ドーミーイン大分", area: "九州", pref: "大分", brand: "DORMY", access: "JR「大分駅」から徒歩約1分" },
+  { id: "nono_beppu", name: "御宿 野乃別府", area: "九州", pref: "大分", brand: "NONO", access: "JR「別府駅」から徒歩約1分" },
+  { id: "nagasaki", name: "ドーミーイン長崎新地中華街", area: "九州", pref: "長崎", brand: "DORMY", access: "路面電車「新地中華街」から徒歩約2分" },
+  { id: "premium_nagasaki", name: "ドーミーインPREMIUM長崎駅前", area: "九州", pref: "長崎", brand: "PREMIUM", access: "JR「長崎駅」から徒歩10分" },
+  { id: "nono_kumamoto", name: "御宿 野乃熊本", area: "九州", pref: "熊本", brand: "NONO", access: "熊本市電「辛島町駅」から徒歩6分" },
+  { id: "kumamoto", name: "ドーミーイン熊本", area: "九州", pref: "熊本", brand: "DORMY", access: "熊本市電「辛島町駅」から徒歩約2分" },
+  { id: "miyazaki", name: "ドーミーイン宮崎", area: "九州", pref: "宮崎", brand: "DORMY", access: "JR「宮崎駅」から徒歩約15分" },
+  { id: "kagoshima", name: "ドーミーイン鹿児島", area: "九州", pref: "鹿児島", brand: "DORMY", access: "路面電車「高見馬場」から徒歩約2分" },
+];
+
+/* ---------------- 永続化 ---------------- */
+
+var DEFAULT_STATE = {
+  version: SCHEMA_VERSION,
+  areas: [], brands: [], excludeStayed: false, stayed: [], history: []
+};
+
+var VALID_IDS = (function () {
+  var s = {};
+  HOTELS.forEach(function (h) { s[h.id] = true; });
+  return s;
+})();
+
+/** 保存済みデータは信用しない。壊れていたら既定値で埋める。 */
+function normalizeState(raw) {
+  if (!raw || typeof raw !== "object") return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  var ids = function (v) { return Array.isArray(v) ? v.filter(function (x) { return VALID_IDS[x]; }) : []; };
+  return {
+    version: SCHEMA_VERSION,
+    areas: Array.isArray(raw.areas) ? raw.areas.filter(function (a) { return AREAS.indexOf(a) >= 0; }) : [],
+    brands: Array.isArray(raw.brands) ? raw.brands.filter(function (b) {
+      return BRANDS.some(function (x) { return x.id === b; });
+    }) : [],
+    excludeStayed: !!raw.excludeStayed,
+    stayed: ids(raw.stayed),
+    history: Array.isArray(raw.history)
+      ? raw.history.filter(function (h) { return h && VALID_IDS[h.id]; })
+          .slice(0, HISTORY_LIMIT)
+          .map(function (h) { return { id: h.id, name: String(h.name || ""), at: String(h.at || "") }; })
+      : []
+  };
+}
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? normalizeState(JSON.parse(raw)) : normalizeState(null);
+  } catch (e) {
+    return normalizeState(null); // プライベートモード等で読めなくても動かす
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できなくても継続 */ }
+}
+
+/* ---------------- 抽選 ---------------- */
+
+function filterHotels() {
+  var stayed = {};
+  state.stayed.forEach(function (id) { stayed[id] = true; });
+  return HOTELS.filter(function (h) {
+    if (state.areas.length && state.areas.indexOf(h.area) < 0) return false;
+    if (state.brands.length && state.brands.indexOf(h.brand) < 0) return false;
+    if (state.excludeStayed && stayed[h.id]) return false;
+    return true;
+  });
+}
+
+/** crypto があれば剰余バイアスを避けて偏りなく引く。 */
+function randomIndex(n) {
+  if (n <= 0) return -1;
+  if (window.crypto && window.crypto.getRandomValues) {
+    var limit = Math.floor(0xffffffff / n) * n;
+    var buf = new Uint32Array(1);
+    for (var i = 0; i < 50; i++) {
+      window.crypto.getRandomValues(buf);
+      if (buf[0] < limit) return buf[0] % n;
+    }
+  }
+  return Math.floor(Math.random() * n);
+}
+
+function pickOne(list, avoidId) {
+  if (!list.length) return null;
+  var pool = (list.length > 1 && avoidId) ? list.filter(function (h) { return h.id !== avoidId; }) : list;
+  var src = pool.length ? pool : list;
+  return src[randomIndex(src.length)];
+}
+
+/* ---------------- 描画 ---------------- */
+
+var state = loadState();
+var result = null;
+var rolling = false;
+var spinTimer = null;
+var stopTimer = null;
+
+var el = {};
+["total","stage","window","draw","count","countNote","notice","acts","official","markStayed",
+ "filterHead","filterBody","filterMark","areaChips","brandChips","excludeStayed","stayedCount",
+ "stayedList","resetFilters","clearHistory","histList","histEmpty","exportBtn","importBtn","importFile"
+].forEach(function (id) { el[id] = document.getElementById(id); });
+
+var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function hotelById(id) {
+  for (var i = 0; i < HOTELS.length; i++) if (HOTELS[i].id === id) return HOTELS[i];
+  return null;
+}
+
+function formatDate(iso) {
+  var d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : (d.getMonth() + 1) + "/" + d.getDate();
+}
+
+function buildChips(host, items, key) {
+  host.textContent = "";
+  items.forEach(function (item) {
+    var value = item.id || item;
+    var btn = document.createElement("button");
+    btn.className = "chip";
+    btn.type = "button";
+    btn.textContent = item.label || item;
+    btn.setAttribute("aria-pressed", state[key].indexOf(value) >= 0 ? "true" : "false");
+    btn.addEventListener("click", function () {
+      var i = state[key].indexOf(value);
+      if (i >= 0) state[key].splice(i, 1); else state[key].push(value);
+      saveState();
+      render();
+    });
+    host.appendChild(btn);
+  });
+}
+
+function toggleStayed(id) {
+  var i = state.stayed.indexOf(id);
+  if (i >= 0) state.stayed.splice(i, 1); else state.stayed.push(id);
+  saveState();
+  render();
+}
+
+function render() {
+  var candidates = filterHotels();
+
+  el.total.textContent = HOTELS.length;
+  el.count.textContent = candidates.length;
+  el.countNote.textContent = state.excludeStayed ? "（泊まった宿を除く）" : "";
+  el.draw.disabled = rolling || candidates.length === 0;
+  el.draw.textContent = rolling ? "引いている…" : (result ? "もう一度引く" : "くじを引く");
+  el.stage.className = "stage" + (rolling ? " rolling" : "") + (result && !rolling ? " open" : "");
+
+  if (!rolling) {
+    el.window.textContent = "";
+    if (result) {
+      var wrap = document.createElement("div");
+      wrap.className = "hit";
+      var meta = document.createElement("p");
+      meta.className = "hit-meta";
+      meta.textContent = result.pref + "・" + result.area;
+      var name = document.createElement("p");
+      name.className = "hit-name";
+      name.textContent = result.name;
+      var access = document.createElement("p");
+      access.className = "hit-access";
+      access.textContent = result.access;
+      wrap.appendChild(meta); wrap.appendChild(name); wrap.appendChild(access);
+      el.window.appendChild(wrap);
+    } else {
+      var idle = document.createElement("p");
+      idle.className = "idle";
+      idle.textContent = "暖簾をくぐる先は、まだ決まっていない";
+      el.window.appendChild(idle);
+    }
+  }
+
+  el.acts.hidden = !(result && !rolling);
+  if (result) {
+    el.official.href = HOTEL_URL_BASE + encodeURIComponent(result.id);
+    el.markStayed.textContent = state.stayed.indexOf(result.id) >= 0
+      ? "「泊まった」を取り消す" : "泊まったことがある";
+  }
+
+  buildChips(el.areaChips, AREAS, "areas");
+  buildChips(el.brandChips, BRANDS, "brands");
+  el.excludeStayed.checked = state.excludeStayed;
+  el.stayedCount.textContent = state.stayed.length;
+  el.resetFilters.hidden = !(state.areas.length || state.brands.length);
+
+  el.stayedList.textContent = "";
+  state.stayed.forEach(function (id) {
+    var h = hotelById(id);
+    if (!h) return;
+    var li = document.createElement("li");
+    var label = document.createElement("span");
+    label.textContent = h.name;
+    var undo = document.createElement("button");
+    undo.type = "button";
+    undo.textContent = "取り消す";
+    undo.addEventListener("click", function () { toggleStayed(id); });
+    li.appendChild(label); li.appendChild(undo);
+    el.stayedList.appendChild(li);
+  });
+
+  el.histList.textContent = "";
+  el.histEmpty.hidden = state.history.length > 0;
+  el.clearHistory.hidden = state.history.length === 0;
+  state.history.forEach(function (h) {
+    var li = document.createElement("li");
+    var date = document.createElement("span");
+    date.className = "hist-date";
+    date.textContent = formatDate(h.at);
+    var name = document.createElement("span");
+    name.textContent = h.name;
+    li.appendChild(date); li.appendChild(name);
+    el.histList.appendChild(li);
+  });
+}
+
+function commit(hotel) {
+  result = hotel;
+  rolling = false;
+  state.history.unshift({ id: hotel.id, name: hotel.name, at: new Date().toISOString() });
+  state.history = state.history.slice(0, HISTORY_LIMIT);
+  saveState();
+  render();
+}
+
+function draw() {
+  if (rolling) return;
+  var candidates = filterHotels();
+  var hotel = pickOne(candidates, result ? result.id : null);
+  if (!hotel) {
+    el.notice.hidden = false;
+    el.notice.textContent = "条件に合うホテルがありません。絞り込みを緩めてください。";
+    return;
+  }
+  el.notice.hidden = true;
+  if (reducedMotion) { commit(hotel); return; }
+
+  rolling = true;
+  result = null;
+  render();
+  spinTimer = setInterval(function () {
+    el.window.textContent = "";
+    var p = document.createElement("p");
+    p.className = "roll";
+    p.textContent = candidates[randomIndex(candidates.length)].name;
+    el.window.appendChild(p);
+  }, ROLL_INTERVAL_MS);
+  stopTimer = setTimeout(function () {
+    clearInterval(spinTimer);
+    commit(hotel);
+  }, ROLL_DURATION_MS);
+}
+
+/* 記録の持ち出し・持ち込み（端末を替えたときやデータ消去への保険） */
+function exportState() {
+  var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "dormy-kuji-backup.json";
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function importState(file) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      state = normalizeState(JSON.parse(String(reader.result)));
+      saveState();
+      result = null;
+      el.notice.hidden = true;
+      render();
+    } catch (e) {
+      el.notice.hidden = false;
+      el.notice.textContent = "読み込めなかった。書き出したJSONファイルを選んでほしい。";
+    }
+  };
+  reader.readAsText(file);
+}
+
+el.draw.addEventListener("click", draw);
+el.markStayed.addEventListener("click", function () { if (result) toggleStayed(result.id); });
+el.filterHead.addEventListener("click", function () {
+  var open = el.filterBody.hidden;
+  el.filterBody.hidden = !open;
+  el.filterHead.setAttribute("aria-expanded", open ? "true" : "false");
+  el.filterMark.textContent = open ? "－" : "＋";
+});
+el.excludeStayed.addEventListener("change", function () {
+  state.excludeStayed = el.excludeStayed.checked;
+  saveState();
+  render();
+});
+el.resetFilters.addEventListener("click", function () {
+  state.areas = []; state.brands = [];
+  saveState();
+  render();
+});
+el.clearHistory.addEventListener("click", function () {
+  state.history = [];
+  saveState();
+  render();
+});
+el.exportBtn.addEventListener("click", exportState);
+el.importBtn.addEventListener("click", function () { el.importFile.click(); });
+el.importFile.addEventListener("change", function () {
+  if (el.importFile.files && el.importFile.files[0]) importState(el.importFile.files[0]);
+  el.importFile.value = "";
+});
+window.addEventListener("beforeunload", function () {
+  clearInterval(spinTimer); clearTimeout(stopTimer);
+});
+
+render();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* オフライン対応なしで継続 */ });
+  });
+}
+</script>
+</body>
+</html>
